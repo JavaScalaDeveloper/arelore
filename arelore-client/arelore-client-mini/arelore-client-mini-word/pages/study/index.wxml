@@ -16,8 +16,10 @@
 
 <view class="page" wx:elif="{{status === 'done'}}">
   <view class="state-card">
-    <text class="state-title">本轮完成</text>
+    <text class="state-title">{{isGuestTrial ? '试背完成' : '本轮完成'}}</text>
     <text class="state-desc">新学 {{learnDone}}/{{learnTotal}} · 复习 {{reviewDone}}/{{reviewTotal}}</text>
+    <text class="state-desc" wx:if="{{isGuestTrial}}">登录后可同步正式词书进度</text>
+    <button class="primary-btn" wx:if="{{isGuestTrial}}" bindtap="onGoLogin">去登录同步</button>
     <button class="primary-btn" bindtap="onBack">返回首页</button>
   </view>
 </view>
@@ -39,6 +41,7 @@
   </view>
 
   <view class="tag-row">
+    <view class="mode-tag guest" wx:if="{{isGuestTrial}}">试背</view>
     <view class="mode-tag {{card.mode === 'review' ? 'review' : 'learn'}}">
       {{card.mode === 'review' ? '复习' : '新学'}}
     </view>

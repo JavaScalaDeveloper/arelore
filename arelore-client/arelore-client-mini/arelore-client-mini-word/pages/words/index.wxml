@@ -6,12 +6,13 @@
   </view>
 </view>
 
-<!-- 游客态：可浏览词书；设置/学习需登录 -->
+<!-- 游客态：先操作入口，介绍放按钮下方 -->
 <view class="page guest-page" wx:elif="{{status === 'guest'}}">
   <view class="hero-banner">
-    <view class="hero-badge">游客浏览</view>
-    <text class="hero-title">背单词</text>
-    <text class="hero-desc">先逛逛单词书，喜欢再登录同步进度。浏览无需授权手机号、头像或昵称。</text>
+    <view class="hero-badge">游客可体验</view>
+    <text class="hero-brand">墨鱼背词</text>
+    <text class="hero-title">背单词也能摸鱼</text>
+    <text class="hero-desc">先免费试背、逛词书、调模式。无需授权手机号、头像或昵称；喜欢再登录同步进度。</text>
   </view>
 
   <view class="panel guest-book-panel" wx:if="{{guestBook}}" bindtap="onTapBook">
@@ -28,18 +29,78 @@
   </view>
 
   <view class="action-stack">
-    <button class="btn-primary" bindtap="onTapBook">
-      {{guestBook ? '继续浏览单词书' : '浏览单词书'}}
+    <button class="btn-primary" bindtap="onStartGuestTrial">免费试背</button>
+    <button class="btn-secondary" bindtap="onTapBook">
+      <text class="btn-secondary-main">{{guestBook ? '继续浏览单词书' : '浏览单词书'}}</text>
     </button>
     <button class="btn-secondary" bindtap="onOpenSettings">
       <text class="btn-secondary-main">设置背词模式</text>
-      <text class="btn-secondary-hint">需登录</text>
+      <text class="btn-secondary-hint">当前：{{studyModeLabel}} · 本机可调</text>
     </button>
   </view>
 
   <view class="login-nudge" bindtap="onLogin">
-    <text class="login-nudge-text">已有账号？</text>
-    <text class="login-nudge-link">登录同步进度</text>
+    <text class="login-nudge-text">需要同步进度？</text>
+    <text class="login-nudge-link">登录（可选）</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">核心功能</text>
+    <text class="section-sub">打开即可体验，不强制登录</text>
+    <view class="feature-grid">
+      <view
+        class="feature-item"
+        wx:for="{{guestFeatures}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="onTapGuestFeature"
+      >
+        <text class="feature-tag">{{item.tag}}</text>
+        <text class="feature-title">{{item.title}}</text>
+        <text class="feature-desc">{{item.desc}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-head">
+      <view>
+        <text class="section-title">样例词预览</text>
+        <text class="section-sub">点「免费试背」完整体验看词 / 听词 / 听写</text>
+      </view>
+    </view>
+    <view class="preview-list">
+      <view
+        class="preview-card"
+        wx:for="{{guestPreviewWords}}"
+        wx:key="word"
+        bindtap="onStartGuestTrial"
+      >
+        <view class="preview-main">
+          <text class="preview-word">{{item.word}}</text>
+          <text class="preview-phonetic" wx:if="{{item.phonetic}}">/{{item.phonetic}}/</text>
+        </view>
+        <text class="preview-meaning">{{item.meaning}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="section flow-section">
+    <text class="section-title">怎么用</text>
+    <view class="flow-list">
+      <view class="flow-item">
+        <text class="flow-num">1</text>
+        <text class="flow-text">免费试背样例，感受三种背词模式</text>
+      </view>
+      <view class="flow-item">
+        <text class="flow-num">2</text>
+        <text class="flow-text">浏览语种 / 分类 / 单词书，本机可先选定</text>
+      </view>
+      <view class="flow-item">
+        <text class="flow-num">3</text>
+        <text class="flow-text">需要云端进度时再登录同步（可选）</text>
+      </view>
+    </view>
   </view>
 </view>
 
@@ -47,10 +108,10 @@
   <view class="state-card">
     <text class="state-title">网络不通</text>
     <text class="state-desc">{{networkErrorMessage}}</text>
-    <text class="state-meta" wx:if="{{apiEnv}}">当前环境：{{apiEnv}}</text>
-    <text class="state-meta" wx:if="{{apiBaseUrl}}">接口：{{apiBaseUrl}}</text>
-    <button class="btn-primary" bindtap="onRetryHome">重试</button>
-    <button class="btn-secondary" bindtap="onTapBook">先浏览单词书</button>
+    <text class="state-meta" wx:if="{{apiEnv && apiEnv !== 'prd'}}">当前环境：{{apiEnv}}</text>
+    <button class="btn-primary" bindtap="onStartGuestTrial">先免费试背</button>
+    <button class="btn-secondary" bindtap="onRetryHome">重试</button>
+    <button class="btn-secondary" bindtap="onTapBook">浏览单词书</button>
   </view>
 </view>
 

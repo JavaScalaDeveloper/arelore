@@ -112,20 +112,6 @@ Page({
   },
 
   onSettings() {
-    if (!storage.getToken()) {
-      wx.showModal({
-        title: '需要登录',
-        content: '设置背词模式需要登录后使用',
-        confirmText: '去登录',
-        cancelText: '再看看',
-        success: (res) => {
-          if (res.confirm) {
-            this.onLogin();
-          }
-        }
-      });
-      return;
-    }
     wx.navigateTo({ url: '/pages/settings/index' });
   },
 

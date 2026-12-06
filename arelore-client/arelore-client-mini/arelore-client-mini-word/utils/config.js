@@ -1,14 +1,15 @@
 /**
  * 与 mini-cert / user 服务环境约定对齐：
- *   dev/pre → http://localhost:8081/api（本机联调）
+ *   dev/pre → http://localhost:8081/api（本机联调，须 bash start.sh）
  *   test    → http://test.arelore.com:8281/api（测试机，开发者工具可关域名校验）
- *   prd     → https://www.arelore.com/api（正式版；微信合法域名须 HTTPS 且不能带端口）
+ *   prd     → https://www.arelore.com/api（正式/体验；Nginx HTTPS 反代到本机 8081）
+ *   prd 兜底 → http://www.arelore.com:8081/api（仅开发者工具可关域名校验时生效）
  *
  * 解析优先级（高 → 低）：
  *   1. Storage miniApiBaseUrl（完整地址）
  *   2. Storage miniApiEnv（prd|pre|test|dev）
  *   3. utils/env.local.js（由 ./start.sh [env] 生成）
- *   4. 默认 test
+ *   4. 默认 prd
  */
 const API_BY_ENV = {
   prd: 'https://www.arelore.com/api',
@@ -17,7 +18,10 @@ const API_BY_ENV = {
   dev: 'http://localhost:8081/api'
 };
 
-const DEFAULT_ENV = 'test';
+/** HTTPS 失败时的 HTTP 直连兜底（体验版/正式版通常不可用，仅开发调试） */
+const PRD_FALLBACK_API = 'http://www.arelore.com:8081/api';
+
+const DEFAULT_ENV = 'prd';
 
 function loadFileEnv() {
   try {
@@ -66,9 +70,24 @@ function getApiBaseUrl() {
   return API_BY_ENV[DEFAULT_ENV];
 }
 
+/**
+ * 生产 HTTPS 失败时的 HTTP 兜底。
+ * 仅当当前基址是 www.arelore.com 的 HTTPS（无端口）时返回。
+ */
+function getPrdFallbackApiBaseUrl(primaryBaseUrl) {
+  const primary = normalizeBase(primaryBaseUrl || getApiBaseUrl());
+  const prdHttps = normalizeBase(API_BY_ENV.prd);
+  if (primary === prdHttps || /^https:\/\/www\.arelore\.com(\/|$)/i.test(primary)) {
+    return normalizeBase(PRD_FALLBACK_API);
+  }
+  return '';
+}
+
 module.exports = {
   getApiBaseUrl,
+  getPrdFallbackApiBaseUrl,
   getActiveEnv,
   API_BY_ENV,
+  PRD_FALLBACK_API,
   DEFAULT_ENV
 };

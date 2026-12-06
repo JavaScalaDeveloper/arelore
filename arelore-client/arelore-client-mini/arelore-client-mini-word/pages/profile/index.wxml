@@ -45,7 +45,7 @@
       <view class="menu-main">
         <text class="menu-label">设置背词模式</text>
         <text class="menu-sub" wx:if="{{user}}">当前：{{studyModeLabel}}</text>
-        <text class="menu-sub" wx:else>登录后可调整听词 / 看词 / 听写</text>
+        <text class="menu-sub" wx:else>本机可调；登录后同步云端</text>
       </view>
       <text class="menu-arrow">›</text>
     </view>

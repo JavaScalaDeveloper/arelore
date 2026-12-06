@@ -24,24 +24,7 @@ Page({
   },
 
   onShow() {
-    if (!storage.getToken()) {
-      wx.showModal({
-        title: '需要登录',
-        content: '设置背词模式需要登录后使用',
-        confirmText: '去登录',
-        cancelText: '返回',
-        success: (res) => {
-          if (res.confirm) {
-            wx.redirectTo({ url: '/pages/login/index' });
-            return;
-          }
-          wx.navigateBack({
-            fail: () => wx.switchTab({ url: '/pages/words/index' })
-          });
-        }
-      });
-      return;
-    }
+    // 游客也可本机调整背词模式；登录后会再同步到服务端
     this.loadPreference();
   },
 

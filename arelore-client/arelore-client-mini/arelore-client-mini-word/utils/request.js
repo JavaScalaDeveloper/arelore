@@ -1,11 +1,19 @@
-const { getApiBaseUrl } = require('./config');
+const { getApiBaseUrl, getPrdFallbackApiBaseUrl } = require('./config');
+
+/** 本会话内：HTTPS 失败后 HTTP 兜底一旦成功，后续请求优先走兜底，避免每次先打挂 HTTPS */
+let stickyBaseUrl = '';
+
+/** HTTPS 探测超时（短）：连不上/握手卡住时尽快落到 HTTP 兜底 */
+const PRIMARY_PROBE_TIMEOUT_MS = 4000;
+/** 正式请求超时 */
+const REQUEST_TIMEOUT_MS = 20000;
 
 function isNetworkFail(err) {
   if (!err) {
     return true;
   }
   const msg = String(err.errMsg || err.message || '');
-  return /fail|timeout|TIMED_OUT|CONNECTION|ERR_|network|中断|拒绝|unreachable/i.test(msg)
+  return /fail|timeout|TIMED_OUT|CONNECTION|ERR_|network|中断|拒绝|unreachable|CONNECTION_REFUSED/i.test(msg)
     || !msg;
 }
 
@@ -21,21 +29,18 @@ function networkError(requestUrl, err) {
   };
 }
 
-function post(path, data) {
-  const token = wx.getStorageSync('token') || '';
-  const requestUrl = `${getApiBaseUrl()}${path}`;
+function rawPost(requestUrl, data, token, timeoutMs) {
   return new Promise((resolve, reject) => {
     wx.request({
       url: requestUrl,
       method: 'POST',
       data: data || {},
-      timeout: 20000,
+      timeout: timeoutMs != null ? timeoutMs : REQUEST_TIMEOUT_MS,
       header: {
         'content-type': 'application/json',
         Authorization: token
       },
       success(res) {
-        // 无 HTTP 层成功但 body 异常时仍交给业务页处理
         if (res.statusCode >= 400) {
           reject(networkError(requestUrl, {
             errMsg: `HTTP ${res.statusCode}`,
@@ -48,6 +53,45 @@ function post(path, data) {
       fail(err) {
         reject(networkError(requestUrl, err));
       }
+    });
+  });
+}
+
+/**
+ * POST：优先当前配置基址；若为生产 HTTPS 且网络失败/超时，自动用
+ * http://www.arelore.com:8081/api 再试一次。
+ *
+ * 说明：SystemError timeout / ERR_CONNECTION_REFUSED 常见于 HTTPS（443）未配好或未监听；
+ * 后续把 HTTP 升级到 HTTPS 后，探测成功即会一直走 HTTPS，不再落到兜底。
+ */
+function post(path, data) {
+  const token = wx.getStorageSync('token') || '';
+  const configuredBase = getApiBaseUrl();
+  const fallbackBase = getPrdFallbackApiBaseUrl(configuredBase);
+  const primaryBase = stickyBaseUrl || configuredBase;
+  const primaryUrl = `${primaryBase}${path}`;
+  // 还要尝试 HTTPS→HTTP 时，主请求用短超时，避免卡 20s 才兜底
+  const willProbeFallback = !!(fallbackBase && fallbackBase !== primaryBase && !stickyBaseUrl);
+  const primaryTimeout = willProbeFallback ? PRIMARY_PROBE_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+
+  return rawPost(primaryUrl, data, token, primaryTimeout).catch((err) => {
+    if (!err || !err.isNetworkError) {
+      return Promise.reject(err);
+    }
+    if (!fallbackBase || fallbackBase === primaryBase) {
+      return Promise.reject(err);
+    }
+    const fallbackUrl = `${fallbackBase}${path}`;
+    return rawPost(fallbackUrl, data, token, REQUEST_TIMEOUT_MS).then((resp) => {
+      stickyBaseUrl = fallbackBase;
+      return resp;
+    }).catch((fallbackErr) => {
+      const merged = networkError(
+        `${primaryUrl} → ${fallbackUrl}`,
+        (fallbackErr && fallbackErr.raw) || fallbackErr || err
+      );
+      merged.message = err.message || merged.message;
+      return Promise.reject(merged);
     });
   });
 }
@@ -70,10 +114,14 @@ function shortErrorMessage(err, fallback) {
   }
   if (err && err.errMsg) {
     const raw = String(err.errMsg);
-    // 只要第一行，去掉 URL 堆叠
     return raw.split('\n')[0] || fallback || '请求失败';
   }
   return fallback || '请求失败';
+}
+
+/** 测试用：清空会话内 sticky 兜底 */
+function clearStickyApiBaseUrl() {
+  stickyBaseUrl = '';
 }
 
 module.exports = {
@@ -81,5 +129,6 @@ module.exports = {
   postWithAuth,
   isNetworkFail,
   networkError,
-  shortErrorMessage
+  shortErrorMessage,
+  clearStickyApiBaseUrl
 };

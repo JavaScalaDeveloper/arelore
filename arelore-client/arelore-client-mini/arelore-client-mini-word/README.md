@@ -8,19 +8,19 @@
 |------|------|
 | 名称 | 背单词 |
 | 技术栈 | 微信原生小程序，无 npm / 无 Taro |
-| 最低基础库 | 建议 2.10.4+（`getUserProfile`） |
-| 登录 | 微信一键登录（`getUserProfile` + `wx.login` + `/api/user/auth/wechat/quick`） |
+| 最低基础库 | 建议 2.10.4+ |
+| 登录 | 可选登录（仅 `wx.login` + `/api/user/auth/wechat/quick`，不强制手机号/头像/昵称） |
 
 ---
 
 ## 已实现功能
 
 1. **底部两个菜单**：`单词`、`我的`（原生 `tabBar`）。
-2. **单词页**：当前词书、整书进度、新学/复习入口；网络不通时显示错误态与接口地址。
-3. **选词本**：语种 → 分类 → 词书 → 学习计划（每日新学、复习比例、发音）。
-4. **学习页**：新学/复习队列；看词选义 / 听词摸鱼（字母拼读 + 中文 TTS）。
-5. **我的 / 设置**：头像昵称、学习天数、背词模式与拼读速度；退出登录。
-6. **微信一键登录**。
+2. **单词页**：游客可浏览词书、免费试背；登录后显示词书进度与新学/复习。
+3. **选词本**：语种 → 分类 → 词书 → 学习计划（每日新学、复习比例、发音）；游客可本机选定。
+4. **学习页**：正式队列需登录；游客走本地样例试背（看词 / 听词 / 听写）。
+5. **我的 / 设置**：背词模式本机可调；登录后同步云端与学习天数。
+6. **可选微信登录**（不强制授权手机号、头像、昵称）。
 
 ---
 
@@ -75,9 +75,13 @@ arelore-client-mini-word/
 
 | 环境 | API |
 |------|-----|
-| `dev` / `pre` | `http://localhost:8081/api` |
-| `test`（未配置时的默认） | `http://test.arelore.com:8281/api` |
-| `prd`（正式提审/上线） | `https://www.arelore.com/api`（HTTPS，无端口） |
+| `dev` / `pre` | `http://localhost:8081/api`（须 `bash start.sh dev`） |
+| `test` | `http://test.arelore.com:8281/api` |
+| `prd`（**未配置时的默认**；正式提审/体验） | `https://www.arelore.com/api`（HTTPS，无端口；Nginx 反代到 8081） |
+
+提审/上传前请执行 `bash start.sh prd`，并清空开发者工具 Storage 中的 `miniApiBaseUrl` / `miniApiEnv`，确认请求打到 `https://www.arelore.com/api`。
+
+微信后台 request 合法域名需配置：`https://www.arelore.com`。HTTPS 失败时开发工具可兜底 `http://www.arelore.com:8081/api`（体验版/正式版通常不可用）。
 
 多环境怎么切、Storage 优先级、正式版合法域名，见上级 [README.md](../README.md)。
 
@@ -156,12 +160,12 @@ copy utils\env.local.js.example utils\env.local.js
 
 背词模式（看词选义 / 听词摸鱼）、拼读速度、单词重复次数；已登录时同步到服务端。
 
-### 登录（游客可先浏览）
+### 登录（可选；游客可先体验）
 
-首页支持**游客态**：可浏览语种 / 分类 / 单词书，**不强制**手机号、头像、昵称授权。
+首页默认**游客态**：可浏览词书、免费试背样例、本机改背词模式，**不强制**手机号、头像、昵称授权。
 
-1. 用户主动点击「登录」
-2. 仅 `wx.login` 取 `code`（不再调用 `getUserProfile`）
+1. 用户主动点击「登录」（可选）
+2. 仅 `wx.login` 取 `code`（不调用 `getUserProfile` / 手机号授权）
 3. `POST /api/user/auth/wechat/quick`
 4. 本地写入 `token`、`word_current_user`
 

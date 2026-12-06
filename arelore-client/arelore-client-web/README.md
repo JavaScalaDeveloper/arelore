@@ -101,10 +101,12 @@ npm start
 
 | 环境 | user-web | user-api |
 |------|----------|----------|
-| prd  | 3000     | `http://www.arelore.com:8081/api` |
+| prd  | 3000     | `https://www.arelore.com/api`（Nginx HTTPS 反代到 8081） |
 | pre  | 3100     | `http://localhost:8081/api` |
 | test | 3200     | `http://test.arelore.com:8281/api` |
 | dev  | 3300     | `http://localhost:8081/api` |
+
+> HTTPS 页面请求 `http://...:8081` 会被浏览器 Mixed Content 拦截；生产 API 必须走同域 HTTPS。
 
 ```bash
 chmod +x start.sh

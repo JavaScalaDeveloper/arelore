@@ -24,8 +24,8 @@ case "$ENV_NAME" in
     API_BASE_URL="http://localhost:8081/api"
     ;;
   prd)
-    # 正式版：微信 request 合法域名须 HTTPS，且不能带端口
-    API_BASE_URL="https://www.arelore.com:8081/api"
+    # 正式/体验：HTTPS，无端口；由 Nginx /api 反代到本机 8081
+    API_BASE_URL="https://www.arelore.com/api"
     ;;
   *)
     API_BASE_URL="$ENV_NAME"

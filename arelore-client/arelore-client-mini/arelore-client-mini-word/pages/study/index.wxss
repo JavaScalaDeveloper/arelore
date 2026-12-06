@@ -101,6 +101,11 @@
   background: #3b82f6;
 }
 
+.mode-tag.guest {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
 .mode-tag.dictation {
   background: #f3e8ff;
   color: #7c3aed;

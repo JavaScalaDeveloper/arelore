@@ -3,6 +3,7 @@ const storage = require('../../utils/storage');
 const preference = require('../../utils/preference');
 const tts = require('../../utils/tts');
 const dictationUtil = require('../../utils/dictation');
+const { getGuestTrialSession } = require('../../utils/mock');
 
 /** 标准 QWERTY 三行布局 */
 const LETTER_PAD_ROWS = [
@@ -29,6 +30,8 @@ Page({
     errorTitle: '无法开始',
     errorMessage: '',
     needLogin: false,
+    /** 游客本地试背，不请求后端 */
+    isGuestTrial: false,
     bookCode: '',
     cards: [],
     index: 0,
@@ -304,18 +307,48 @@ Page({
     }
   },
 
+  /** 游客试背：本机样例词，可完整体验看词/听词/听写，不强制登录 */
+  startGuestTrial() {
+    const data = getGuestTrialSession();
+    const cards = data.cards || [];
+    this.startedAt = Date.now();
+    this.clearAutoNext();
+    this.answeringLock = false;
+    this.cardEpoch += 1;
+    this.setData({
+      status: 'ready',
+      isGuestTrial: true,
+      needLogin: false,
+      bookCode: data.bookCode || 'guest_trial',
+      cards,
+      index: 0,
+      card: cards[0] || null,
+      revealed: false,
+      hintShown: false,
+      pendingRemember: null,
+      answered: false,
+      submitting: false,
+      learnTotal: data.learnTotal || 0,
+      reviewTotal: data.reviewTotal || 0,
+      learnDone: 0,
+      reviewDone: 0,
+      voiceType: data.voiceType === 1 ? 1 : 2,
+      elapsedText: '00:00',
+      pictureError: false,
+      autoNextSec: 0
+    });
+    this.resetDictation(cards[0] && cards[0].word);
+    this.startTimer();
+    this.autoPlayCurrent();
+  },
+
   loadSession() {
     const token = storage.getToken();
     if (!token) {
-      this.setData({
-        status: 'error',
-        errorTitle: '需要登录',
-        errorMessage: '学习进度需登录后同步。可返回首页先浏览单词书。',
-        needLogin: true
-      });
+      this.startGuestTrial();
       return;
     }
-    this.setData({ status: 'loading' });
+    this.setData({ status: 'loading', isGuestTrial: false });
     postWithAuth('/user/word/study/session', {}).then((res) => {
       if (res.code === 401) {
         storage.clearSession();
@@ -708,21 +741,66 @@ Page({
     if (dictationUnknown) {
       this.startTimer();
     }
-    postWithAuth('/user/word/study/answer', {
-      bookCode: this.data.bookCode,
-      wordCode: card.wordCode,
-      mode: card.mode,
-      rememberFlag
-    }).then((res) => {
+
+    const afterAnswerOk = (learnDone, reviewDone) => {
       this.answeringLock = false;
-      // 响应回来时已不在该词：忽略（防重复 answer 的迟到回调）
       if (this.cardEpoch !== answeredEpoch
         || !this.data.card
         || String(this.data.card.wordCode) !== String(answeredWordCode)) {
         this.setData({ submitting: false });
         return;
       }
+      const patch = { submitting: false };
+      if (learnDone != null) {
+        patch.learnDone = learnDone;
+      }
+      if (reviewDone != null) {
+        patch.reviewDone = reviewDone;
+      }
+      this.setData(patch);
+      if (opts.goNextImmediately || this.isListenMode()) {
+        this.goNext();
+        return;
+      }
+      if (dictationUnknown) {
+        return;
+      }
+      if (rememberFlag) {
+        this.scheduleAutoNext(1);
+      }
+    };
+
+    // 游客试背：本机记进度，不打后端
+    if (this.data.isGuestTrial) {
+      let learnDone = this.data.learnDone || 0;
+      let reviewDone = this.data.reviewDone || 0;
+      if (rememberFlag) {
+        if (card.mode === 'review') {
+          reviewDone += 1;
+        } else {
+          learnDone += 1;
+        }
+      }
+      afterAnswerOk(learnDone, reviewDone);
+      return;
+    }
+
+    postWithAuth('/user/word/study/answer', {
+      bookCode: this.data.bookCode,
+      wordCode: card.wordCode,
+      mode: card.mode,
+      rememberFlag
+    }).then((res) => {
+      // 响应回来时已不在该词：忽略（防重复 answer 的迟到回调）
+      if (this.cardEpoch !== answeredEpoch
+        || !this.data.card
+        || String(this.data.card.wordCode) !== String(answeredWordCode)) {
+        this.answeringLock = false;
+        this.setData({ submitting: false });
+        return;
+      }
       if (res.code === 401) {
+        this.answeringLock = false;
         storage.clearSession();
         this.setData({ submitting: false, autoNextSec: 0 });
         wx.showToast({ title: '请重新登录', icon: 'none' });
@@ -730,6 +808,7 @@ Page({
       }
       if (res.code !== 200) {
         // 提交失败：收回揭示态，允许重试
+        this.answeringLock = false;
         this.dictationLock = false;
         this.setData({
           submitting: false,
@@ -741,28 +820,10 @@ Page({
         wx.showToast({ title: res.message || '提交失败', icon: 'none' });
         return;
       }
-      const patch = { submitting: false };
-      // 进度以后端为准：只有「认识」才会计入完成
-      if (res.data) {
-        if (res.data.learnDone != null) {
-          patch.learnDone = res.data.learnDone;
-        }
-        if (res.data.reviewDone != null) {
-          patch.reviewDone = res.data.reviewDone;
-        }
-      }
-      this.setData(patch);
-      // 听词：提交后立刻切下一词；听写「认识」立即切；听写「不认识」倒计时已在揭示时启动
-      if (opts.goNextImmediately || this.isListenMode()) {
-        this.goNext();
-        return;
-      }
-      if (dictationUnknown) {
-        return;
-      }
-      if (rememberFlag) {
-        this.scheduleAutoNext(1);
-      }
+      afterAnswerOk(
+        res.data && res.data.learnDone != null ? res.data.learnDone : null,
+        res.data && res.data.reviewDone != null ? res.data.reviewDone : null
+      );
     }).catch((err) => {
       this.answeringLock = false;
       this.dictationLock = false;

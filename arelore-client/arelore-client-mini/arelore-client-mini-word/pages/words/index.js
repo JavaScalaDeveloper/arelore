@@ -2,6 +2,43 @@ const { postWithAuth, shortErrorMessage } = require('../../utils/request');
 const { getApiBaseUrl, getActiveEnv } = require('../../utils/config');
 const storage = require('../../utils/storage');
 const preference = require('../../utils/preference');
+const { GUEST_TRIAL_CARDS } = require('../../utils/mock');
+
+/** 游客首页：功能亮点（审核可先体验，不强制登录） */
+const GUEST_FEATURES = [
+  {
+    id: 'see',
+    tag: '看词',
+    title: '看词识意',
+    desc: '看单词、释义与例句，快速建立记忆'
+  },
+  {
+    id: 'listen',
+    tag: '听词',
+    title: '听词摸鱼',
+    desc: '听发音再拼读字母，适合碎片时间'
+  },
+  {
+    id: 'dictation',
+    tag: '听写',
+    title: '听写练习',
+    desc: '听音点字母拼写，巩固拼写准确度'
+  },
+  {
+    id: 'plan',
+    tag: '计划',
+    title: '词书与计划',
+    desc: '选词书、定每日新学量，登录后云端同步'
+  }
+];
+
+function mapGuestPreviewWords() {
+  return (GUEST_TRIAL_CARDS || []).slice(0, 3).map((item) => ({
+    word: item.word,
+    phonetic: item.phonetic || '',
+    meaning: item.meaning || ''
+  }));
+}
 
 function mapCurrent(current) {
   if (!current || !current.bookCode) {
@@ -32,6 +69,8 @@ Page({
     status: 'loading',
     book: null,
     guestBook: null,
+    guestFeatures: GUEST_FEATURES,
+    guestPreviewWords: mapGuestPreviewWords(),
     studyModeLabel: preference.modeLabel(storage.STUDY_MODE_SEE_MEANING),
     isListenMode: false,
     networkErrorMessage: '',
@@ -141,48 +180,49 @@ Page({
     wx.navigateTo({ url: '/pages/books/index' });
   },
 
-  onStartStudy() {
-    if (!storage.getToken()) {
-      this.promptLogin('登录后可保存进度并开始学习');
+  /** 游客试背：本地样例词，不强制登录 */
+  onStartGuestTrial() {
+    wx.navigateTo({ url: '/pages/study/index' });
+  },
+
+  /** 功能卡片：听词/听写先打开设置切模式，其余进试背或词书 */
+  onTapGuestFeature(e) {
+    const id = e.currentTarget.dataset.id;
+    if (id === 'plan') {
+      this.onTapBook();
       return;
     }
-    if (!this.ensureReady()) {
+    if (id === 'listen') {
+      storage.setPreference({ studyMode: storage.STUDY_MODE_LISTEN_SPELL });
+      this.refreshPreferenceChip();
+      this.onStartGuestTrial();
+      return;
+    }
+    if (id === 'dictation') {
+      storage.setPreference({ studyMode: storage.STUDY_MODE_DICTATION });
+      this.refreshPreferenceChip();
+      this.onStartGuestTrial();
+      return;
+    }
+    storage.setPreference({ studyMode: storage.STUDY_MODE_SEE_MEANING });
+    this.refreshPreferenceChip();
+    this.onStartGuestTrial();
+  },
+
+  onStartStudy() {
+    if (!storage.getToken()) {
+      this.onStartGuestTrial();
+      return;
+    }
+    if (this.data.status !== 'ready' || !this.data.book) {
+      wx.showToast({ title: '请先选择单词本', icon: 'none' });
       return;
     }
     wx.navigateTo({ url: '/pages/study/index' });
   },
 
   onOpenSettings() {
-    if (!storage.getToken()) {
-      this.promptLogin('设置背词模式需要登录后使用');
-      return;
-    }
     wx.navigateTo({ url: '/pages/settings/index' });
   },
 
-  ensureReady() {
-    if (!storage.getToken()) {
-      this.promptLogin('登录后可同步单词本与学习进度');
-      return false;
-    }
-    if (this.data.status !== 'ready' || !this.data.book) {
-      wx.showToast({ title: '请先选择单词本', icon: 'none' });
-      return false;
-    }
-    return true;
-  },
-
-  promptLogin(content) {
-    wx.showModal({
-      title: '登录后继续',
-      content: content || '登录后可同步单词本与学习进度',
-      confirmText: '去登录',
-      cancelText: '再看看',
-      success: (res) => {
-        if (res.confirm) {
-          this.onLogin();
-        }
-      }
-    });
-  }
 });

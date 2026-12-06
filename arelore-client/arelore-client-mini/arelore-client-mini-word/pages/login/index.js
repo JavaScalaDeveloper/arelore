@@ -88,7 +88,16 @@ Page({
   failLogin(errMsg, err) {
     this.setData({ loading: false });
     const title = err && err.isNetworkError ? '网络不通' : '登录失败';
-    const content = errMsg || '请稍后重试';
+    // 审核/真机勿展示 localhost、完整 URL；只给可操作提示
+    let content = errMsg || '请稍后重试';
+    if (err && err.isNetworkError) {
+      content = '暂时无法连接服务，请检查网络后重试。也可先返回浏览词书或免费试背。';
+    } else {
+      content = String(content)
+        .replace(/https?:\/\/[^\s)]+/gi, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim() || '请稍后重试';
+    }
     wx.showModal({
       title,
       content,

@@ -5,7 +5,7 @@
 # ==============================================================================
 # 同机可并行 prd + test：前端端口隔离；后端端口对齐 arelore-server-user application-*.yml
 #   环境   user-web  user-api（server.port）
-#   prd    3000      http://www.arelore.com:8081/api   （application-prd.yml → 8081）
+#   prd    3000      https://www.arelore.com/api        （Nginx HTTPS 反代到 8081）
 #   pre    3100      http://localhost:8081/api
 #   test   3001      http://test.arelore.com:8281/api   （application-test.yml → 8281）
 #   dev    3300      http://localhost:8081/api
@@ -54,7 +54,8 @@ apply_env_ports() {
     case "$ENVIRONMENT" in
         prd)
             PORT=3000
-            API_BASE_URL="http://www.arelore.com:8081/api"
+            # HTTPS 站点必须用 HTTPS API，否则浏览器 Mixed Content 会拦截
+            API_BASE_URL="https://www.arelore.com/api"
             ;;
         pre)
             PORT=3100
@@ -262,7 +263,7 @@ show_help() {
 环境: prd | pre | test | dev（默认 test）
 
 端口/API 约定（user-api 端口 = application-{env}.yml server.port）:
-  prd  user-web=3000  api=http://www.arelore.com:8081/api
+  prd  user-web=3000  api=https://www.arelore.com/api
   pre  user-web=3100  api=http://localhost:8081/api
   test user-web=3001  api=http://test.arelore.com:8281/api
   dev  user-web=3300  api=http://localhost:8081/api

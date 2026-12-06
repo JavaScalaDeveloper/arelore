@@ -1,5 +1,6 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { buildLocalePath, getLocaleFromLocation } from '../locale/path';
+import { resolveApiBaseUrl } from './apiBaseUrl';
 import { clearAuthSession, getAuthToken } from './authSession';
 
 // 响应数据接口
@@ -13,7 +14,7 @@ export interface ApiResponse<T = any> {
 
 // 创建 axios 实例
 const request: AxiosInstance = axios.create({
-  baseURL: process.env.REACT_APP_API_BASE_URL,
+  baseURL: resolveApiBaseUrl(),
   timeout: 30000, // 请求超时时间，从10秒增加到30秒
 });
 

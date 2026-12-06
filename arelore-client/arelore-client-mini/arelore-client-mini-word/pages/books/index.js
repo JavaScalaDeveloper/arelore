@@ -392,11 +392,11 @@ Page({
       this.setData({ currentCode: book.code, saving: false });
       wx.showModal({
         title: '已选定词书',
-        content: '游客模式下已记下本词书，可继续浏览。登录后可保存学习计划并开始背词。',
-        confirmText: '去登录',
-        cancelText: '先看看',
+        content: '游客模式下已记下本词书。可继续浏览或免费试背；需要云端保存计划时再登录。',
+        confirmText: '先看看',
+        cancelText: '去登录',
         success: (res) => {
-          if (res.confirm) {
+          if (res.cancel) {
             wx.navigateTo({ url: '/pages/login/index' });
             return;
           }

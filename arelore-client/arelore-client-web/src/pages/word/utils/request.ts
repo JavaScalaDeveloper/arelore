@@ -1,5 +1,6 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { buildLocalePath, getLocaleFromLocation, stripLocalePrefix } from '../../../locale/path';
+import { resolveApiBaseUrl } from '../../../utils/apiBaseUrl';
 import { clearAuthSession, getAuthToken } from '../../../utils/authSession';
 
 export interface ApiResponse<T = any> {
@@ -9,7 +10,7 @@ export interface ApiResponse<T = any> {
 }
 
 const request: AxiosInstance = axios.create({
-  baseURL: process.env.REACT_APP_API_BASE_URL || '',
+  baseURL: resolveApiBaseUrl(),
   timeout: 30000,
 });
 
