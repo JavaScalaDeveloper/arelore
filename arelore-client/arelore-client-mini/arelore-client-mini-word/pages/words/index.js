@@ -2,6 +2,7 @@ const { postWithAuth, shortErrorMessage } = require('../../utils/request');
 const { getApiBaseUrl, getActiveEnv } = require('../../utils/config');
 const storage = require('../../utils/storage');
 const preference = require('../../utils/preference');
+const share = require('../../utils/share');
 const { GUEST_TRIAL_CARDS } = require('../../utils/mock');
 
 /** 游客首页：功能亮点（审核可先体验，不强制登录） */
@@ -79,8 +80,17 @@ Page({
   },
 
   onShow() {
+    share.enableShareMenus();
     this.refreshPreferenceChip();
     this.refreshHome();
+  },
+
+  onShareAppMessage() {
+    return share.shareAppMessage();
+  },
+
+  onShareTimeline() {
+    return share.shareTimeline();
   },
 
   refreshPreferenceChip() {

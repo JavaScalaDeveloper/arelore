@@ -49,6 +49,15 @@
       </view>
       <text class="menu-arrow">›</text>
     </view>
+
+    <view class="menu-card" bindtap="onAbout">
+      <view class="menu-icon about-icon">关</view>
+      <view class="menu-main">
+        <text class="menu-label">关于墨鱼背词</text>
+        <text class="menu-sub">介绍与当前版本号</text>
+      </view>
+      <text class="menu-arrow">›</text>
+    </view>
   </view>
 
   <button class="logout-btn" wx:if="{{user}}" bindtap="onLogout">退出登录</button>

@@ -1,6 +1,7 @@
 const { post, postWithAuth, shortErrorMessage } = require('../../utils/request');
 const { getApiBaseUrl, getActiveEnv } = require('../../utils/config');
 const storage = require('../../utils/storage');
+const share = require('../../utils/share');
 
 const RATIO_OPTIONS = [
   { label: '1:1', value: '1:1', reviewPart: 1 },
@@ -100,11 +101,20 @@ Page({
   },
 
   onShow() {
+    share.enableShareMenus();
     this.setData({ currentCode: storage.getBookId() || '' });
     if (this.data.step === 'plan' && this.data.selectedBook) {
       return;
     }
     this.loadLanguages();
+  },
+
+  onShareAppMessage() {
+    return share.shareAppMessage();
+  },
+
+  onShareTimeline() {
+    return share.shareTimeline();
   },
 
   setNavTitle(title) {

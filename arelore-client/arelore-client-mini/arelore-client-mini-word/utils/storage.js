@@ -21,7 +21,8 @@ const STUDY_MODE_SEE_PICK_IMAGE = 'see_pick_image';
 
 const DEFAULT_SPELL_SPEED = 5;
 const DEFAULT_WORD_REPEAT_COUNT = 1;
-const DEFAULT_LETTER_VOICE = letterVoices.LETTER_VOICE_RANDOM;
+/** 默认 jenny：主包内置，正式版不依赖外网也能拼读 */
+const DEFAULT_LETTER_VOICE = letterVoices.BUNDLED_LETTER_PACK || letterVoices.LETTER_VOICE_RANDOM;
 /** 播放音量 0–100，仅本机（wx storage），不同步服务端 */
 const DEFAULT_PLAYBACK_VOLUME = 100;
 

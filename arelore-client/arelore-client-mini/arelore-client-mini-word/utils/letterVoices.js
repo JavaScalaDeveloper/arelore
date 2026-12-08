@@ -1,9 +1,17 @@
 /**
- * 本地字母拼读音色包（assets/letters/<id>/a.mp3 … z.mp3）。
- * 由 scripts/generate-letter-voices.ps1 用 edge-tts 生成。
+ * 字母拼读音色包。
+ * - jenny：打进小程序包（正式版不依赖外网也能拼读）
+ * - guy/sonia/ryan：走 https://www.arelore.com/assets（需 downloadFile 合法域名）
+ * 词性音频仍走远程同域资源。
  */
 
 const LETTER_VOICE_RANDOM = 'random';
+
+/** 与 web public/assets 对齐的正式资源根 */
+const REMOTE_ASSET_BASE = 'https://www.arelore.com/assets';
+
+/** 主包内置音色（控制图音合计 ≤200K） */
+const BUNDLED_LETTER_PACK = 'jenny';
 
 const LETTER_VOICES = [
   { id: 'jenny', label: 'Jenny·美女' },
@@ -33,18 +41,24 @@ function resolveLetterPackId(letterVoice) {
     return pref;
   }
   if (!LETTER_VOICE_IDS.length) {
-    return 'jenny';
+    return BUNDLED_LETTER_PACK;
   }
   return LETTER_VOICE_IDS[Math.floor(Math.random() * LETTER_VOICE_IDS.length)];
 }
 
-/** 小程序包内路径，供 InnerAudioContext.src */
+/**
+ * InnerAudioContext.src
+ * 内置包用本地路径；其余用同域 HTTPS（正式版请确保 downloadFile 含 www.arelore.com）
+ */
 function localLetterSrc(packId, ch) {
   const c = String(ch || '').toLowerCase();
   if (c < 'a' || c > 'z' || !isKnownLetterVoice(packId)) {
     return '';
   }
-  return `/assets/letters/${packId}/${c}.mp3`;
+  if (packId === BUNDLED_LETTER_PACK) {
+    return `/assets/letters/${packId}/${c}.mp3`;
+  }
+  return `${REMOTE_ASSET_BASE}/letters/${packId}/${c}.mp3`;
 }
 
 function letterVoiceLabel(id) {
@@ -60,6 +74,8 @@ module.exports = {
   LETTER_VOICE_RANDOM,
   LETTER_VOICES,
   LETTER_VOICE_IDS,
+  REMOTE_ASSET_BASE,
+  BUNDLED_LETTER_PACK,
   isKnownLetterVoice,
   normalizeLetterVoice,
   resolveLetterPackId,

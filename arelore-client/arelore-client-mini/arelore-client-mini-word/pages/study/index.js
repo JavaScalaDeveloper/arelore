@@ -1,7 +1,9 @@
 const { postWithAuth, shortErrorMessage } = require('../../utils/request');
 const storage = require('../../utils/storage');
 const preference = require('../../utils/preference');
+const share = require('../../utils/share');
 const tts = require('../../utils/tts');
+const innerAudio = require('../../utils/innerAudio');
 const dictationUtil = require('../../utils/dictation');
 const { getGuestTrialSession } = require('../../utils/mock');
 
@@ -83,6 +85,14 @@ Page({
     this.loadSession();
   },
 
+  onShareAppMessage() {
+    return share.shareAppMessage();
+  },
+
+  onShareTimeline() {
+    return share.shareTimeline();
+  },
+
   applyPreference(pref) {
     const p = pref || storage.getPreference();
     const isListenMode = p.studyMode === storage.STUDY_MODE_LISTEN_SPELL;
@@ -141,6 +151,14 @@ Page({
   },
 
   onShow() {
+    share.enableShareMenus();
+    innerAudio.configureInnerAudioOptions();
+    if (this.audio) {
+      try {
+        this.audio.obeyMuteSwitch = false;
+      } catch (e) {}
+      innerAudio.applyVolume(this.audio);
+    }
     this.refreshPreference();
     this.startTimer();
   },
@@ -151,8 +169,10 @@ Page({
   },
 
   initAudio() {
-    const audio = wx.createInnerAudioContext();
-    audio.obeyMuteSwitch = false;
+    const audio = innerAudio.createInnerAudio();
+    if (!audio) {
+      return;
+    }
     // 听词队列的错误由 tts.playSrcOnce 自行消化；这里不再挂全局 onError，
     // 避免与逐段 offError 冲突，以及 EncodingError 打断链路。
     // 耳机线控：系统 pause/play 映射到听词暂停/继续（程序主动 stop 会打标记忽略）

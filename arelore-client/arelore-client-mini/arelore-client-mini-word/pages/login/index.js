@@ -1,5 +1,6 @@
 const storage = require('../../utils/storage');
 const preference = require('../../utils/preference');
+const share = require('../../utils/share');
 const { post, shortErrorMessage } = require('../../utils/request');
 
 Page({
@@ -8,9 +9,18 @@ Page({
   },
 
   onShow() {
+    share.enableShareMenus();
     if (storage.getToken()) {
       wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/words/index' }) });
     }
+  },
+
+  onShareAppMessage() {
+    return share.shareAppMessage();
+  },
+
+  onShareTimeline() {
+    return share.shareTimeline();
   },
 
   /** 静默微信登录：仅 wx.login + code，不强制头像/昵称/手机号授权 */

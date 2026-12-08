@@ -1,7 +1,28 @@
 {
   "description": "arelore 背单词（微信原生小程序）",
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "assets/letters/guy"
+      },
+      {
+        "type": "folder",
+        "value": "assets/letters/sonia"
+      },
+      {
+        "type": "folder",
+        "value": "assets/letters/ryan"
+      },
+      {
+        "type": "folder",
+        "value": "assets/pos"
+      },
+      {
+        "type": "folder",
+        "value": "assets/icons"
+      }
+    ],
     "include": []
   },
   "setting": {

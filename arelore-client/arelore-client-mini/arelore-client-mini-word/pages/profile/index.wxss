@@ -186,6 +186,11 @@
   flex-shrink: 0;
 }
 
+.menu-icon.about-icon {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
 .menu-main {
   flex: 1;
   min-width: 0;

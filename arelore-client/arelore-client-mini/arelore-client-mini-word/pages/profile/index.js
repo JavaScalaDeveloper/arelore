@@ -1,5 +1,6 @@
 const storage = require('../../utils/storage');
 const preference = require('../../utils/preference');
+const share = require('../../utils/share');
 const { postWithAuth, shortErrorMessage } = require('../../utils/request');
 const { getApiBaseUrl, getActiveEnv } = require('../../utils/config');
 
@@ -24,8 +25,17 @@ Page({
   },
 
   onShow() {
+    share.enableShareMenus();
     this.refreshPreferenceSummary();
     this.refreshUser();
+  },
+
+  onShareAppMessage() {
+    return share.shareAppMessage();
+  },
+
+  onShareTimeline() {
+    return share.shareTimeline();
   },
 
   clearNetworkError() {
@@ -113,6 +123,10 @@ Page({
 
   onSettings() {
     wx.navigateTo({ url: '/pages/settings/index' });
+  },
+
+  onAbout() {
+    wx.navigateTo({ url: '/pages/about/index' });
   },
 
   onLogout() {

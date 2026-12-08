@@ -1,7 +1,9 @@
 const storage = require('../../utils/storage');
 const preference = require('../../utils/preference');
 const letterVoices = require('../../utils/letterVoices');
+const share = require('../../utils/share');
 const tts = require('../../utils/tts');
+const innerAudio = require('../../utils/innerAudio');
 const { postWithAuth, shortErrorMessage } = require('../../utils/request');
 
 const SPELL_SPEED_PREVIEW_WORD = 'hello';
@@ -24,8 +26,18 @@ Page({
   },
 
   onShow() {
+    share.enableShareMenus();
+    innerAudio.configureInnerAudioOptions();
     // 游客也可本机调整背词模式；登录后会再同步到服务端
     this.loadPreference();
+  },
+
+  onShareAppMessage() {
+    return share.shareAppMessage();
+  },
+
+  onShareTimeline() {
+    return share.shareTimeline();
   },
 
   onHide() {
@@ -38,10 +50,18 @@ Page({
 
   initAudio() {
     if (this.audio) {
+      innerAudio.configureInnerAudioOptions();
+      try {
+        this.audio.obeyMuteSwitch = false;
+      } catch (e) {}
+      innerAudio.applyVolume(this.audio, this.data.playbackVolume);
       return;
     }
-    const audio = wx.createInnerAudioContext();
-    audio.obeyMuteSwitch = false;
+    const audio = innerAudio.createInnerAudio();
+    if (!audio) {
+      return;
+    }
+    innerAudio.applyVolume(audio, this.data.playbackVolume);
     this.audio = audio;
   },
 
@@ -63,9 +83,7 @@ Page({
       this.ttsSession = null;
     }
     if (this.audio) {
-      try {
-        this.audio.stop();
-      } catch (e) {}
+      tts.softStop(this.audio);
     }
     if (this.data.previewing) {
       this.setData({ previewing: false });
@@ -79,17 +97,25 @@ Page({
     if (!this.audio) {
       return;
     }
+    // 给 stop/清 src 一点时间，避免体验版上一段尾音裁掉下一段开头
+    const nextSpeed = spellSpeed != null ? spellSpeed : this.data.spellSpeed;
+    const nextVoice = letterVoice != null ? letterVoice : this.data.letterVoice;
     this.setData({ previewing: true });
-    this.ttsSession = tts.playWordThenSpell(this.audio, SPELL_SPEED_PREVIEW_WORD, 2, {
-      wordRepeatCount: 1,
-      spellSpeed: spellSpeed != null ? spellSpeed : this.data.spellSpeed,
-      letterVoice: letterVoice != null ? letterVoice : this.data.letterVoice,
-      meaning: '',
-      onEnd: () => {
-        this.ttsSession = null;
-        this.setData({ previewing: false });
+    setTimeout(() => {
+      if (!this.audio) {
+        return;
       }
-    });
+      this.ttsSession = tts.playWordThenSpell(this.audio, SPELL_SPEED_PREVIEW_WORD, 2, {
+        wordRepeatCount: 1,
+        spellSpeed: nextSpeed,
+        letterVoice: nextVoice,
+        meaning: '',
+        onEnd: () => {
+          this.ttsSession = null;
+          this.setData({ previewing: false });
+        }
+      });
+    }, 60);
   },
 
   applyLocal(pref) {

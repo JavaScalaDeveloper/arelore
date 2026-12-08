@@ -5,8 +5,10 @@
     "pages/books/index",
     "pages/login/index",
     "pages/study/index",
-    "pages/settings/index"
+    "pages/settings/index",
+    "pages/about/index"
   ],
+  "lazyCodeLoading": "requiredComponents",
   "window": {
     "navigationBarTitleText": "背单词",
     "navigationBarBackgroundColor": "#3B82F6",

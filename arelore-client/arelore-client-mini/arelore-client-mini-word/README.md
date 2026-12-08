@@ -160,6 +160,19 @@ copy utils\env.local.js.example utils\env.local.js
 
 背词模式（看词选义 / 听词摸鱼）、拼读速度、单词重复次数；已登录时同步到服务端。
 
+字母拼读：主包内置 `jenny` 音色（正式版离线可拼读）；其余音色与词性音频走
+
+`https://www.arelore.com/assets/letters|pos/...`
+
+（文件在 `arelore-client-web/public/assets`）。远程 mp3 会先 `downloadFile` 到本地再播。
+
+微信后台 **downloadFile** 建议配置：
+- `https://www.arelore.com`
+- `https://dict.youdao.com`（单词发音）
+- `https://fanyi.baidu.com`（中文释义兜底）
+
+右上角转发/朋友圈依赖各页 `onShareAppMessage` / `onShareTimeline`（已接入）。
+
 ### 登录（可选；游客可先体验）
 
 首页默认**游客态**：可浏览词书、免费试背样例、本机改背词模式，**不强制**手机号、头像、昵称授权。

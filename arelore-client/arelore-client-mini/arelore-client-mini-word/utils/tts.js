@@ -8,19 +8,23 @@
 
 const letterVoices = require('./letterVoices');
 const storage = require('./storage');
+const innerAudio = require('./innerAudio');
 
 const AFTER_WORD_PAUSE_MS = 400;
 const AFTER_SPELL_PAUSE_MS = 280;
-const BETWEEN_CLIP_GAP_MS = 40;
+/** stop/换源间隔；过短在体验版上容易裁掉下一段开头 */
+const BETWEEN_CLIP_GAP_MS = 80;
 const BETWEEN_WORD_REPEAT_MS = 220;
-const REMOTE_AUDIO_TIMEOUT_MS = 5000;
-const LETTER_AUDIO_TIMEOUT_MS = 4000;
+const REMOTE_AUDIO_TIMEOUT_MS = 8000;
+const LETTER_AUDIO_TIMEOUT_MS = 5000;
 /** 估算单字母时长（本地包已用更快 TTS；高语速还会截尾静音） */
 const LETTER_AUDIO_ESTIMATE_MS = 520;
 const ZH_AUDIO_TIMEOUT_MS = 12000;
 const DICT_API_TIMEOUT_MS = 8000;
 /** word|type → dictionaryapi.dev 音频地址 */
 const dictApiAudioCache = {};
+/** https 音频 → 本地缓存路径（正式版流式播外网 mp3 不稳定时用） */
+const remoteAudioFileCache = {};
 
 function clamp(n, min, max, fallback) {
   const v = Number(n);
@@ -52,16 +56,25 @@ function applyPlaybackVolume(audio) {
   if (!audio) {
     return;
   }
-  const vol = clamp(storage.getPreference().playbackVolume, 0, 100, 100) / 100;
+  // 每次开播前再确认外放策略，避免手机端被静音键/后台策略打哑
+  innerAudio.configureInnerAudioOptions();
   try {
-    audio.volume = vol;
+    audio.obeyMuteSwitch = false;
   } catch (e) {}
+  innerAudio.applyVolume(audio);
 }
 
 function softStop(audio) {
   markProgrammaticAudioControl(audio);
   try {
     audio.stop();
+  } catch (e) {}
+  // 清 src，减轻「上一段 stop 裁掉下一段开头」的竞态
+  try {
+    audio.src = '';
+  } catch (e) {}
+  try {
+    audio.__areloreClipActive = false;
   } catch (e) {}
 }
 
@@ -269,7 +282,8 @@ function posVoiceUrl(file) {
   if (!file) {
     return '';
   }
-  return `/assets/pos/${file}.mp3`;
+  // 与字母包一样走 web public 同域 HTTPS，不打进小程序主包
+  return `${letterVoices.REMOTE_ASSET_BASE}/pos/${file}.mp3`;
 }
 
 /** n&a. / vt.&vi. / n./v. → ['n','a'] */
@@ -417,11 +431,108 @@ function estimateListenDurationMs(word, options) {
     + 2000;
 }
 
+function hashSrc(src) {
+  let h = 0;
+  const s = String(src || '');
+  for (let i = 0; i < s.length; i += 1) {
+    h = ((h << 5) - h) + s.charCodeAt(i);
+    h |= 0;
+  }
+  return String(h >>> 0);
+}
+
+/**
+ * 正式版对外网 mp3：先 downloadFile 落到本地再播，比 InnerAudio 直链稳。
+ * 包内路径 /assets/... 直接返回。
+ */
+function resolvePlayableSrc(src) {
+  const value = String(src || '').trim();
+  if (!value) {
+    return Promise.resolve('');
+  }
+  if (!/^https?:\/\//i.test(value)) {
+    return Promise.resolve(value);
+  }
+  if (remoteAudioFileCache[value]) {
+    return Promise.resolve(remoteAudioFileCache[value]);
+  }
+  if (typeof wx === 'undefined' || !wx.downloadFile || !wx.env || !wx.env.USER_DATA_PATH) {
+    return Promise.resolve(value);
+  }
+
+  const fs = wx.getFileSystemManager && wx.getFileSystemManager();
+  const dir = `${wx.env.USER_DATA_PATH}/arelore_audio`;
+  const extMatch = value.match(/\.(mp3|m4a|aac|wav)(\?|$)/i);
+  const ext = extMatch ? extMatch[1].toLowerCase() : 'mp3';
+  const filePath = `${dir}/${hashSrc(value)}.${ext}`;
+
+  const usePath = (path) => {
+    remoteAudioFileCache[value] = path;
+    return path;
+  };
+
+  if (fs) {
+    try {
+      fs.accessSync(filePath);
+      return Promise.resolve(usePath(filePath));
+    } catch (e) {}
+  }
+
+  return new Promise((resolve) => {
+    wx.downloadFile({
+      url: value,
+      timeout: REMOTE_AUDIO_TIMEOUT_MS,
+      success(res) {
+        if (!(res.statusCode >= 200 && res.statusCode < 300) || !res.tempFilePath) {
+          resolve(value);
+          return;
+        }
+        if (!fs) {
+          resolve(usePath(res.tempFilePath));
+          return;
+        }
+        try {
+          try {
+            fs.mkdirSync(dir, true);
+          } catch (e) {}
+          fs.saveFile({
+            tempFilePath: res.tempFilePath,
+            filePath,
+            success() {
+              resolve(usePath(filePath));
+            },
+            fail() {
+              resolve(usePath(res.tempFilePath));
+            }
+          });
+        } catch (e) {
+          resolve(usePath(res.tempFilePath));
+        }
+      },
+      fail() {
+        // 下载失败仍尝试直链（体验版/已配域名时可能可用）
+        resolve(value);
+      }
+    });
+  });
+}
+
 /**
  * 播放一段音频；end/error/timeout 都会 resolve。
- * playbackRate 在赋值 src 之后设置（微信改 src 会把倍速重置为 1）。
+ *
+ * 体验版常见坑：
+ * 1) 设 src 后立刻 play → 未缓冲，听起来像静音/只剩尾音
+ * 2) stop 后立刻换 src → 裁掉下一段开头
+ * 3) 先挂 onError 再 src='' → 空 src 会立刻 error，整段没声（本次全哑的根因）
+ *
+ * 做法：先无监听地 stop/清源，再挂监听并设真实 src；等 canplay 再 play。
+ * 正式版：https 资源先 downloadFile 到本地再播。
  */
 function playSrcOnce(audio, src, timeoutMs, playbackRate) {
+  return resolvePlayableSrc(src).then((playable) => playSrcOnceResolved(audio, playable, timeoutMs, playbackRate));
+}
+
+function playSrcOnceResolved(audio, src, timeoutMs, playbackRate) {
   return new Promise((resolve) => {
     if (!audio || !src) {
       resolve('error');
@@ -429,11 +540,17 @@ function playSrcOnce(audio, src, timeoutMs, playbackRate) {
     }
 
     const rate = playbackRate > 0 ? playbackRate : 1;
+    const budget = timeoutMs != null ? timeoutMs : REMOTE_AUDIO_TIMEOUT_MS;
     let settled = false;
+    let started = false;
+    let playIssued = false;
+    let readyForEvents = false;
     let watchdog = null;
+    let fallbackPlayTimer = null;
     let onEnded = null;
     let onError = null;
     let onCanplay = null;
+    let onPlay = null;
 
     const applyRate = () => {
       try {
@@ -441,19 +558,7 @@ function playSrcOnce(audio, src, timeoutMs, playbackRate) {
       } catch (e) {}
     };
 
-    const settle = (reason) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      try {
-        audio.__areloreClipActive = false;
-      } catch (e) {}
-      if (watchdog) {
-        clearTimeout(watchdog);
-        watchdog = null;
-      }
-      resolve(reason);
+    const detach = () => {
       try {
         if (onEnded) {
           audio.offEnded(onEnded);
@@ -469,41 +574,134 @@ function playSrcOnce(audio, src, timeoutMs, playbackRate) {
           audio.offCanplay(onCanplay);
         }
       } catch (e) {}
+      try {
+        if (onPlay) {
+          audio.offPlay(onPlay);
+        }
+      } catch (e) {}
     };
 
-    onEnded = function onEnded() {
+    const settle = (reason) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      try {
+        audio.__areloreClipActive = false;
+      } catch (e) {}
+      if (watchdog) {
+        clearTimeout(watchdog);
+        watchdog = null;
+      }
+      if (fallbackPlayTimer) {
+        clearTimeout(fallbackPlayTimer);
+        fallbackPlayTimer = null;
+      }
+      detach();
+      resolve(reason);
+    };
+
+    const issuePlay = () => {
+      if (settled || playIssued) {
+        return;
+      }
+      playIssued = true;
+      applyRate();
+      try {
+        markProgrammaticAudioControl(audio);
+        audio.play();
+        applyRate();
+      } catch (e) {
+        settle('error');
+      }
+    };
+
+    // 1) 先无监听地复位，避免 src='' 触发 error 把本段判死
+    try {
+      markProgrammaticAudioControl(audio);
+      applyPlaybackVolume(audio);
+      try {
+        audio.stop();
+      } catch (e) {}
+      try {
+        audio.src = '';
+      } catch (e) {}
+    } catch (e) {}
+
+    onEnded = function onEndedHandler() {
+      if (!readyForEvents) {
+        return;
+      }
       settle('end');
     };
-    onError = function onError() {
+    onError = function onErrorHandler() {
+      if (!readyForEvents) {
+        return;
+      }
       settle('error');
     };
-    onCanplay = function onCanplay() {
+    onPlay = function onPlayHandler() {
+      if (!readyForEvents) {
+        return;
+      }
+      started = true;
       applyRate();
     };
+    onCanplay = function onCanplayHandler() {
+      if (!readyForEvents) {
+        return;
+      }
+      applyRate();
+      issuePlay();
+    };
 
-    audio.onEnded(onEnded);
-    audio.onError(onError);
     try {
+      audio.onEnded(onEnded);
+      audio.onError(onError);
+      audio.onPlay(onPlay);
       audio.onCanplay(onCanplay);
     } catch (e) {}
 
     try {
-      markProgrammaticAudioControl(audio);
-      applyPlaybackVolume(audio);
+      audio.__areloreClipActive = true;
+      readyForEvents = true;
       audio.src = src;
       applyRate();
-      audio.__areloreClipActive = true;
-      audio.play();
-      applyRate();
+      // 本地/部分基础库可能不触发 canplay：稍后再兜底 play
+      fallbackPlayTimer = setTimeout(() => {
+        if (!settled && !playIssued) {
+          issuePlay();
+        }
+      }, 120);
     } catch (e) {
       settle('error');
       return;
     }
 
-    watchdog = setTimeout(
-      () => settle('timeout'),
-      timeoutMs != null ? timeoutMs : REMOTE_AUDIO_TIMEOUT_MS
-    );
+    watchdog = setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      if (started) {
+        let remainMs = 2500;
+        try {
+          const duration = Number(audio.duration);
+          const current = Number(audio.currentTime);
+          if (Number.isFinite(duration) && duration > 0 && Number.isFinite(current)) {
+            remainMs = Math.max(800, Math.ceil((duration - current) * 1000) + 400);
+          }
+        } catch (e) {}
+        watchdog = setTimeout(() => {
+          if (!settled) {
+            softStop(audio);
+            settle('timeout');
+          }
+        }, remainMs);
+        return;
+      }
+      softStop(audio);
+      settle('timeout');
+    }, budget);
   });
 }
 

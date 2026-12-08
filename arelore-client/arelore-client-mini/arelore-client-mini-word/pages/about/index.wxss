@@ -1,0 +1,98 @@
+.page {
+  min-height: 100vh;
+  padding: 28rpx 28rpx 64rpx;
+  box-sizing: border-box;
+  background: #f3f4f6;
+}
+
+.hero {
+  padding: 48rpx 32rpx 40rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(145deg, #eff6ff 0%, #ffffff 72%);
+  box-shadow: 0 10rpx 28rpx rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.logo {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 28rpx;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 48rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand {
+  margin-top: 24rpx;
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #111827;
+}
+
+.tagline {
+  margin-top: 10rpx;
+  font-size: 26rpx;
+  color: #6b7280;
+}
+
+.card {
+  margin-top: 20rpx;
+  padding: 28rpx 32rpx;
+  background: #ffffff;
+  border-radius: 24rpx;
+  box-shadow: 0 10rpx 28rpx rgba(15, 23, 42, 0.06);
+}
+
+.card-title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #111827;
+}
+
+.intro {
+  display: block;
+  margin-top: 16rpx;
+  font-size: 26rpx;
+  color: #4b5563;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.row {
+  margin-top: 20rpx;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.row-label {
+  flex-shrink: 0;
+  font-size: 26rpx;
+  color: #6b7280;
+}
+
+.row-value {
+  flex: 1;
+  text-align: right;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #111827;
+  word-break: break-all;
+}
+
+.foot-tip {
+  display: block;
+  margin-top: 28rpx;
+  padding: 0 8rpx;
+  font-size: 22rpx;
+  color: #9ca3af;
+  line-height: 1.55;
+}

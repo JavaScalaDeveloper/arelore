@@ -132,7 +132,7 @@
         <text class="field-label">音量</text>
         <text class="field-value">{{playbackVolume}}%</text>
       </view>
-      <text class="field-tip">0 静音，100 最大；松手后用 hello 试听</text>
+      <text class="field-tip">0 静音，100 最大；松手后用 hello 试听。手机请确认媒体音量（「…」静音按钮仅电脑端有）</text>
       <text class="field-tip preview-tip" wx:if="{{previewing}}">试听中：hello → 拼读…</text>
       <slider
         class="field-slider"
